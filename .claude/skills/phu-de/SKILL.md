@@ -15,7 +15,7 @@ Anh mở video, tự thu giọng, kéo thả, tạo phụ đề, xuất file nga
 `S` gồm:
 - `subs`: `{id, a, b, vi, en, x?, y?}`. `a`, `b` là giây. `x` là tâm khung, `y` là mép dưới khung Việt, tính theo tỉ lệ 0–1.
 - `titles`: `{id, a, b, l1, l2, l3, sig, x, y}`. `l1` tên thiết bị, `l2` câu hỏi "… làm sao?", `l3` tiếng Anh có "?", `sig` kèm @haidangfire. Vị trí mặc định x 0.0417, y 0.1052.
-- `clips`: các đoạn giọng. `en`: có hiện tiếng Anh không. `x`, `y`: vị trí phụ đề chung. `size`: cỡ chữ phụ đề, anh dùng 11.
+- `clips`: các đoạn giọng. `en`: có hiện tiếng Anh không. `x`, `y`: vị trí phụ đề chung. `size`: cỡ chữ phụ đề, anh dùng 11. `bg`: nền mờ sau chữ (mặc định tắt, giống CapCut của anh). Câu có `ngo: true` là Claude trên trang chưa chắc, cần soát kỹ.
 
 ## Ghi
 1. Đọc lại ngay trước khi ghi, lấy `version`.
@@ -23,6 +23,8 @@ Anh mở video, tự thu giọng, kéo thả, tạo phụ đề, xuất file nga
 3. Thiếu `rev` mới thì trang không nhận.
 
 ## Nội dung
+- Trang tự nhờ Claude soát ngay sau khi tạo phụ đề (kèm 4 hình trong video, danh sách từ hay dùng, chỗ anh từng sửa tay). Máy nghe hay sai từ tiếng Anh: "kẹt mạng" = cạc mạng, "hojiki latitu" = Hochiki Latitude.
+- Tiêu đề: `l1` Lora 66 (có thể có \n), `l2` Inter 40, `l3` tiếng Anh Inter nghiêng 33, góc trái trên; `size` là hệ số 0.6–1.6.
 - Phụ đề Việt tối đa 6 chữ một hàng (trang tự xuống hàng nếu dài hơn).
 - Soát chính tả, tên thiết bị, số; giữ nguyên lời anh nói. Không chắc thì hỏi.
 - Đơn giản, như người thật làm. Không giọng AI, không khẩu hiệu bán hàng, không tự thêm cảnh báo an toàn. Theo skill `haidangfire`.

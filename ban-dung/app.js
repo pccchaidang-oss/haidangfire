@@ -4,21 +4,23 @@ const AAC='https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.8/dist/bund
 const RATE=48000,$=id=>document.getElementById(id),video=$('video'),over=$('over');
 // Kiểu chữ của kênh, tính trên khung có cạnh ngắn 1080
 // Cỡ chữ tính theo số như CapCut, 1 cỡ = 5 điểm ảnh; tối đa WORDS chữ một hàng
-const SUB={unit:5,size:11,r:14,gap:10,pad:22,maxW:940,bg:'rgba(30,30,30,.25)',x:.5,y:2056/2560},WORDS=6;
+const SUB={f:n=>`600 ${n}px "Hanken Grotesk", Inter, sans-serif`,unit:5.2,size:11,r:14,gap:10,pad:22,maxW:940,bg:'rgba(30,30,30,.25)',x:.5,y:2056/2560},WORDS=6;
 const TIT={x:45/1080,y:202/1920};
 const LINK='https://claude.ai/artifact/LAaUbk2obggSSRfzLc8sgv';
-const DICT='cổ khóa = ổ khóa\nmodun = module\nmô đun = module\nmô-đun = module';
+const DICT='cổ khóa = ổ khóa\nmodun = module\nmô đun = module\nmô-đun = module\nkẹt mạng = cạc mạng\nhojiki = Hochiki\nhô chi ki = Hochiki\nlatitu = Latitude';
+const WORD='Hochiki, Hochiki Latitude, GST, Horing, Notifier, Nohmi, Cooper, Eaton, VESDA, Siemens, Bosch, Simplex, Edwards, Granit, DI-9301, module, loop, panel, cạc mạng (network card), tủ trung tâm, tủ hiển thị phụ, đầu báo khói, đầu báo nhiệt, đầu báo beam, báo khói kiểu hút (ASD), nút nhấn khẩn, chuông, còi đèn, địa chỉ, base, điện trở cuối đường dây (EOL), nguồn 24V, ắc quy, ổ khóa, reset, silence, disable, enable, program, read address, address, trouble, fault, supervisory, pre-alarm, NAC, relay, input, output, sprinkler, alarm valve, van báo động, flow switch, công tắc dòng chảy, tamper switch, bơm bù (jockey), bơm điện, bơm diesel, tủ bơm, aerosol, FM-200, quạt hút khói, tăng áp cầu thang, van chặn lửa';
 const MODEL=[['encoder_model_quantized.onnx',['enc0','enc1','enc2']],['decoder_model_merged_quantized.onnx',['dec0','dec1','dec2','dec3','dec4']],['ort.wasm',['ort']]];
 const MJSON=['config','generation_config','preprocessor_config','tokenizer','tokenizer_config'],MSIZE=258e6;
 
 const mySize=()=>{try{return+localStorage.getItem('size')||SUB.size}catch{return SUB.size}};
-const empty=()=>({subs:[],titles:[],clips:[],vol:100,volSet:false,en:false,x:SUB.x,y:SUB.y,size:mySize()});
+const empty=()=>({subs:[],titles:[],clips:[],vol:100,volSet:false,en:false,x:SUB.x,y:SUB.y,size:mySize(),bg:false});
 let S=empty(),takes=new Map(),undo=[],redo=[],sel=null,file=null,key='',dur=0,orig=null,busy='',rec=null,px=70,ac=null,mb=null,boxes=[],T=0;
 const cur=()=>video.paused?T:video.currentTime;
 const ctx=()=>ac??=new AudioContext({sampleRate:RATE}),lib=async()=>mb??=await import(MB);
 const uid=()=>Math.random().toString(36).slice(2,10),clamp=(x,a,b)=>Math.min(b,Math.max(a,x));
 const fmt=t=>`${Math.floor(t/60)}:${(t%60).toFixed(1).padStart(4,'0')}`;
 const el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const icon=(id,n,label)=>{const b=$(id);b.querySelector('use').setAttribute('href','#i-'+n);if(label)b.setAttribute('aria-label',label)};
 const wait=ms=>new Promise(r=>setTimeout(r,ms));
 let sayT;
 function say(t,ok){clearTimeout(sayT);if(ok&&t)sayT=setTimeout(()=>{if(!$('msg').querySelector('button'))say('')},7000);$('msg').hidden=!t;$('msg').textContent=t||'';$('msg').className=ok?'ok':''}
@@ -63,7 +65,7 @@ function take(v){ // nhận bản Claude sửa
   const c=window.claude;if(!c?.use)return;
   c.use('db').then(d=>{db=d;if(key)link()});
   c.use('assets').then(a=>{assets=a;$('show').hidden=!(a&&file)});
-  c.use('sample').then(s=>{$('fix').hidden=!s;$('fix').onclick=()=>fix(s)});
+  c.use('sample').then(s=>{ask4=s;$('fix').hidden=$('trs').hidden=!s;$('fix').onclick=()=>job(()=>check(false));$('trs').onclick=()=>job(()=>check(true))});
 })();
 $('show').onclick=()=>job(async()=>{
   progress('Đang chụp hình trong video',0);const n=12,vw=video.videoWidth,vh=video.videoHeight,w=270,h=Math.round(w*vh/vw),c=new OffscreenCanvas(w*4,h*3),g=c.getContext('2d');
@@ -85,7 +87,7 @@ async function open(f,again){
   if(!f||busy||rec)return;await flush();say('');video.pause();stopVoice();busy='mở';lock();progress('Đang mở video',.1);T=0;
   // chép video vào bộ nhớ của trang: file trong thư viện điện thoại có thể bị khóa giữa chừng, làm mất hình
   if(!again)try{await put('last',f);const c=await get('last');if(c?.size===f.size)f=c}catch{console.warn('không lưu được video')}
-  file=f;key=f.name+'|'+f.size;orig=null;S=empty();takes=new Map();undo=[];redo=[];sel=null;
+  file=f;key=f.name+'|'+f.size;orig=null;film=null;filmImg=null;S=empty();takes=new Map();undo=[];redo=[];sel=null;
   try{
     if(video.src)URL.revokeObjectURL(video.src);video.src=URL.createObjectURL(f);
     await new Promise((ok,no)=>{video.onloadedmetadata=ok;video.onerror=()=>no()});if(!video.videoWidth)throw 0;
@@ -97,8 +99,20 @@ async function open(f,again){
     S.clips=S.clips.filter(c=>takes.has(c.take))}
   render();
   try{orig=await decodeOrig()}catch(e){console.warn('không đọc được tiếng gốc',e)}
+  film=await get('F|'+key);if(!film)try{film=await makeFilm()}catch(e){console.warn('không tạo được dải hình',e)}
+  if(film)try{filmImg=await createImageBitmap(film.blob)}catch{filmImg=null}
   busy='';progress(null);render();link();
 }
+let film=null,filmImg=null;
+async function makeFilm(){ // hình nhỏ cho dải video trên timeline
+  const M=await lib(),input=new M.Input({source:new M.BlobSource(file),formats:M.ALL_FORMATS});
+  try{const tr=await input.getPrimaryVideoTrack();if(!tr||!(await tr.canDecode()))return null;const n=clamp(Math.ceil(dur),4,40),h=112,w=Math.round(h*video.videoWidth/video.videoHeight),c=new OffscreenCanvas(w*n,h),g=c.getContext('2d'),at=Array.from({length:n},(_,i)=>dur*(i+.5)/n);let i=0;
+    for await(const f of new M.CanvasSink(tr,{width:w,height:h,fit:'fill',poolSize:1}).canvasesAtTimestamps(at)){if(f)g.drawImage(f.canvas,i*w,0);i++;progress('Đang tạo dải hình',i/n)}
+    const v={blob:await c.convertToBlob({type:'image/jpeg',quality:.7}),n,w,h};put('F|'+key,v).catch(()=>{});return v}finally{input.dispose()}
+}
+function drawFilm(){const c=$('lf'),W=Math.min(8000,Math.max(8,dur*px|0)),H=56;c.width=W;c.height=H;const g=c.getContext('2d');g.fillStyle='#2b2b2b';g.fillRect(0,0,W,H);
+  if(film&&filmImg){const tw=Math.max(6,H*film.w/film.h*W/(dur*px));for(let x=0;x<W;x+=tw)g.drawImage(filmImg,clamp(Math.floor((x+tw/2)/W*film.n),0,film.n-1)*film.w,0,film.w,film.h,x,0,tw-1,H)}
+  if(orig){origPeaks(orig);g.fillStyle='#ffffffb0';for(let x=0;x<W;x++){const h=Math.min(1,(orig.peaks[Math.floor(x/W*dur*50)]||0)*1.4)*16;if(h>.5)g.fillRect(x,H-h,1,h)}}}
 let recT=0;
 function recover(){ // trình duyệt nhả video giữa chừng thì nạp lại tại chỗ
   if(!file||Date.now()-recT<3000)return;recT=Date.now();const u=video.src;video.src=URL.createObjectURL(file);URL.revokeObjectURL(u);video.onloadedmetadata=()=>{seeking=false;ask4seek()}}
@@ -123,7 +137,7 @@ function replay(){
   for(const k of S.clips){if(k.start+k.len<=t)continue;const s=c.createBufferSource(),g=c.createGain(),o=Math.max(0,t-k.start);s.buffer=takes.get(k.take).buf;g.gain.value=k.gain;s.connect(g).connect(c.destination);s.start(c.currentTime+Math.max(0,k.start-t),k.skip+o,k.len-o);playing.push(s)}
 }
 video.onplaying=replay;video.onwaiting=stopVoice;
-video.onplay=()=>$('play').textContent='Dừng';video.onpause=()=>{T=clamp(video.currentTime,0,dur);stopVoice();$('play').textContent='Phát';keep()};
+video.onplay=()=>icon('play','pause','Dừng');video.onpause=()=>{T=clamp(video.currentTime,0,dur);stopVoice();icon('play','phat','Phát');keep()};
 // Tua: chỉ gửi lệnh mới khi lệnh trước xong, và giữ hình cũ trong lúc chờ để không bị mất hình
 let seeking=false,seekAt=0;const hold=document.createElement('canvas');let held=false;
 function keep(){if(video.readyState<2||video.seeking)return;const w=over.width,h=over.height;if(!w)return;if(hold.width!==w||hold.height!==h){hold.width=w;hold.height=h}try{hold.getContext('2d').drawImage(video,0,0,w,h);held=true}catch{}}
@@ -144,7 +158,7 @@ async function startRec(){
   const close=()=>st.getTracks().forEach(t=>t.stop());
   for(let i=3;i;i--){$('count').hidden=false;$('count').textContent=i;await wait(700);if(me.stop){close();return endRec()}}
   await seekWait(T);$('count').hidden=true;$('live').hidden=false;
-  const start=T,mr=new MediaRecorder(st),parts=[];let t0=0,t1=0;me.mr=mr;me.start=start;video.muted=true;
+  const start=T,mr=new MediaRecorder(st),parts=[];let t0=0,t1=0;me.mr=mr;me.start=start;lock();video.muted=true;
   const onPlay=()=>{t1=performance.now()};
   mr.ondataavailable=e=>parts.push(e.data);
   mr.onstart=()=>{t0=performance.now();video.addEventListener('playing',onPlay,{once:true});video.play().catch(stopRec)};
@@ -155,12 +169,12 @@ async function startRec(){
 video.onended=()=>{if(rec)stopRec()};
 function stopRec(){if(!rec)return;rec.stop=true;if(rec.mr?.state==='recording')rec.mr.stop()}
 function endRec(){rec=null;video.muted=false;$('count').hidden=$('live').hidden=true;$('rec1')?.remove();lock()}
-let mic=null;
+let lastTake='',mic=null,ask4=null;
 async function noMic(e){
   let st='';try{st=await(await window.claude?.use?.('permissions'))?.state?.('microphone')||''}catch{}
   mic={loi:e.name,quyen:String(st),may:navigator.userAgent};push(); // để Claude biết vướng ở đâu
   if(e.name==='NotFoundError'||e.name==='NotReadableError')say(e.name==='NotFoundError'?'Máy chưa có micro. Cắm micro hoặc tai nghe rồi thu lại.':'Micro đang bị ứng dụng khác dùng. Tắt ứng dụng đó rồi thu lại.');
-  else say(st==='denied'?'Trang này đã bị từ chối quyền micro. Mở mục Permissions của trang để cho phép lại, hoặc dùng cách dưới đây.':'Chưa dùng được micro ở đây. Nếu vừa bấm Cho phép, đợi trang tải lại rồi bấm Thu giọng lần nữa. Nếu đang ở trong app Claude trên điện thoại: chép link, mở app Chrome, dán vào ô địa chỉ. Hoặc thu bằng máy ghi âm, giọng sẽ nằm ngay tại vạch trắng.');
+  else say(st==='denied'?'Trang này đã bị từ chối quyền micro. Mở mục Permissions của trang để cho phép lại, hoặc dùng cách dưới đây.':'Chưa dùng được micro ở đây. Nếu vừa bấm Cho phép, đợi trang tải lại rồi bấm thu lần nữa. Nếu đang ở trong app Claude trên điện thoại: chép link, mở app Chrome, dán vào ô địa chỉ. Hoặc thu bằng máy ghi âm, giọng sẽ nằm ngay tại vạch trắng.');
   const b=el('div','row');b.style.marginTop='10px';
   const c=el('button','','Chép link');c.onclick=async()=>{try{await navigator.clipboard.writeText(LINK);c.textContent='Đã chép'}catch{const i=el('input');i.type='text';i.readOnly=true;i.value=LINK;c.replaceWith(i);i.select()}};
   const l=el('label','btn','Thu bằng máy ghi âm'),f=el('input');f.type='file';f.accept='audio/*';f.setAttribute('capture','');f.hidden=true;f.onchange=()=>{const x=f.files[0];if(x){say('');insert(x)}};l.append(f);b.append(l,c);$('msg').append(b);
@@ -168,7 +182,7 @@ async function noMic(e){
 async function addClip(blob,start,skip,max=1e9){
   const t=await decode(blob),len=Math.min(t.buf.duration-skip,max,dur-start);if(!(len>.2))throw Error('ngắn');
   const id=uid();takes.set(id,t);try{await put('T|'+key+'|'+id,blob)}catch{say('Trình duyệt không lưu tạm được giọng thu. Nhớ xuất trước khi đóng trang.')}
-  mark();clear(start,start+len);const c={id:uid(),take:id,start,skip,len,gain:1};S.clips.push(c);if(!S.volSet)S.vol=35;sel={k:'clips',id:c.id};render();
+  mark();clear(start,start+len);const c={id:uid(),take:id,start,skip,len,gain:1};S.clips.push(c);if(!S.volSet)S.vol=35;lastTake=c.id;render();
   if(Math.max(...t.peaks)<.02)say('Bản thu gần như không có tiếng. Kiểm tra micro đang chọn trong Chrome.');
 }
 function clear(a,b){ // chỗ thu đè thì đoạn cũ nhường chỗ
@@ -240,38 +254,69 @@ $('auto').onclick=()=>job(async()=>{
   const old=S.subs,fresh=[];mark();const back=()=>{S.subs=old;undo.pop()};
   try{await ask({type:'nghe',chunks},chunks.map(c=>c.buffer),d=>{fresh.push(...toLines(clean(d.text),gs[d.i]));S.subs=[...fresh];tidy();render();progress(`Đang nghe đoạn ${d.i+1}/${d.n}`,(d.i+1)/d.n)})}catch(e){if(!fresh.length)back();throw e}
   if(!fresh.length){back();return say('Có âm thanh nhưng không nghe ra lời nói.')}
+  if(ask4)return check(false);
   say(`Xong ${S.subs.length} câu. Xem lại tên thiết bị và số.`,true)});
-function fix(sample){job(async()=>{
-  if(!S.subs.length)return say('Chưa có phụ đề.');progress('Claude đang soát chữ',.4);const c=new AbortController();$('cancel').onclick=()=>c.abort();
+async function frames(){ // 4 hình rõ trong video để Claude hiểu đang nói về thiết bị nào
+  const vw=video.videoWidth,vh=video.videoHeight,k=Math.min(1,900/Math.max(vw,vh)),w=Math.round(vw*k),h=Math.round(vh*k),c=new OffscreenCanvas(w*2,h*2),g=c.getContext('2d');
+  for(let i=0;i<4;i++){await seekWait(dur*[.06,.35,.6,.88][i]);g.drawImage(video,i%2*w,(i>>1)*h,w,h)}
+  await seekWait(T);return c.convertToBlob({type:'image/jpeg',quality:.85})}
+async function check(en){ // Claude sửa chỗ máy nghe sai theo nội dung video; en: dịch luôn tiếng Anh
+  if(!S.subs.length)return say('Chưa có phụ đề.');en=en||S.en;progress(en?'Claude đang soát và dịch':'Claude đang soát lại chữ',.3);const c=new AbortController();$('cancel').onclick=()=>c.abort();
+  const opt={signal:c.signal,cache:false,modelTier:'complex'};try{if((await ask4.limits()).images)opt.images=[await frames()]}catch(e){console.warn('không gửi được hình',e)}
+  if(c.signal.aborted)throw Error('dừng');progress(en?'Claude đang soát và dịch':'Claude đang soát lại chữ',.6);
+  const tit=S.titles.map(t=>[t.l1,t.l2,t.l3].filter(Boolean).join(' / ')).join('; '),hoc=learned().slice(-40).map(([a,b])=>`"${a}" → "${b}"`).join('\n');
   const list=S.subs.map(s=>({id:s.id,vi:s.vi}));let r;
-  try{r=await sample.json('Đây là phụ đề do máy nghe từ video kỹ thuật phòng cháy chữa cháy (PCCC) tại Việt Nam. Với từng câu: sửa chính tả, tên thiết bị, thuật ngữ, số và mã (ví dụ "đi ai chín ba không một" thành "DI-9301"), giữ nguyên lời nói, không thêm dấu chấm cuối; thêm bản dịch tiếng Anh ngắn, đúng nghĩa kỹ thuật vào "en". Không chắc thì giữ nguyên. Không gộp, không bỏ câu nào. Chỉ trả về JSON là mảng [{"id","vi","en"}].\n\n'+JSON.stringify(list),{signal:c.signal,cache:false})}
-  catch(e){if(c.signal.aborted)throw Error('dừng');throw Error('Claude chưa soát được ('+(e.message||e.code)+'). Có thể nhắn Claude trong khung chat.')}
-  const m=new Map((Array.isArray(r)?r:[]).map(o=>[o?.id,o]));let n=0;mark();for(const s of S.subs){const o=m.get(s.id);if(!o)continue;if(typeof o.vi==='string'&&o.vi.trim()){if(o.vi.trim()!==s.vi)n++;s.vi=o.vi.trim()}if(typeof o.en==='string')s.en=o.en.trim()}S.en=true;
-  say(`Đã soát ${m.size}/${S.subs.length} câu, sửa ${n} câu. Không ưng thì bấm Hoàn tác.`,true)})}
-try{$('dict').value=localStorage.getItem('dict')??DICT}catch{$('dict').value=DICT}
+  try{r=await ask4.json(`Bạn soát phụ đề cho kênh kỹ thuật phòng cháy chữa cháy (PCCC) Việt Nam. Người nói là kỹ sư miền Nam, hay chen từ tiếng Anh và tên hãng. Phụ đề do máy nghe tạo ra: máy chỉ viết được âm tiếng Việt nên từ tiếng Anh, tên hãng, mã thiết bị thường bị viết sai thành chữ nghe na ná.
+Ví dụ: "lỗi tủ có kẹt mạng không xác định" → "lỗi tủ có cạc mạng không xác định"; "trên hojiki latitu ha thì" → "trên Hochiki Latitude ha thì"; "đi ai chín ba không một" → "DI-9301".
+
+Cách làm:
+1. Đọc liền cả bài trước, kết hợp ${opt.images?'hình ghép 4 khung trong video (đọc chữ trên màn hình, tên thiết bị), ':''}tiêu đề và tên file để hiểu video nói về gì.
+2. Sửa từng câu cho đúng điều người nói thật sự nói. Ưu tiên từ kỹ thuật hợp nghĩa có âm gần giống. Được chuyển một hai chữ giữa hai câu liền nhau nếu bị cắt giữa cụm từ, mỗi câu khoảng 6 chữ.
+3. Giữ giọng nói đời thường (ha, nha, nè, thì, á), không viết lại cho hay, không thêm ý, không thêm dấu chấm cuối câu.
+4. Không đủ căn cứ thì để nguyên và đặt "ngo": true. Không được bịa số, mã.
+${en?'5. Thêm "en": bản dịch tiếng Anh ngắn, một dòng, đúng nghĩa kỹ thuật. Dịch đủ mọi câu.':''}
+
+Từ hay dùng: ${$('words').value}
+${hoc?'Người nói từng sửa tay (trái là máy nghe, phải là đúng):\n'+hoc+'\n':''}Tiêu đề: ${tit||'chưa có'}. Tên file: ${file.name}.
+
+Chỉ trả về một mảng JSON đủ ${list.length} câu, đúng thứ tự, dạng {"id","vi"${en?',"en"':''},"ngo"}.
+
+${JSON.stringify(list)}`,opt)}
+  catch(e){if(c.signal.aborted||e.code==='cancelled')throw Error('dừng');
+    const why={not_granted:'chưa được cho phép dùng Claude, tải lại trang rồi bấm Cho phép',rate_limited:'đang hết lượt, lát nữa bấm Claude soát lại',invalid_json:'câu trả lời bị lỗi, bấm Claude soát lại'}[e.code]||e.message||e.code;return say(`Phụ đề đã có ${S.subs.length} câu nhưng Claude chưa soát được: ${why}.`)}
+  const m=new Map((Array.isArray(r)?r:[]).map(o=>[o?.id,o]));let n=0,g=0;mark();
+  for(const s of S.subs){const o=m.get(s.id);if(!o)continue;const v=typeof o.vi==='string'?o.vi.normalize('NFC').trim():'';if(v){if(v!==s.vi)n++;s.vi=v}if(en&&typeof o.en==='string')s.en=o.en.trim();if(o.ngo===true){s.ngo=true;g++}else delete s.ngo}
+  if(en)S.en=true;
+  say(`Claude đã soát ${m.size}/${S.subs.length} câu, sửa ${n} câu.`+(g?` ${g} câu viền vàng là chưa chắc, A xem lại.`:'')+' Không ưng thì bấm Hoàn tác.',true)}
+$('words').value=WORD;try{$('words').value=localStorage.getItem('tu')||WORD}catch{}
+$('words').oninput=()=>{try{localStorage.setItem('tu',$('words').value)}catch{}};
+try{const d=localStorage.getItem('dict');$('dict').value=d?[...new Set([...d.split('\n'),...DICT.split('\n')])].join('\n'):DICT}catch{$('dict').value=DICT}
 $('dict').oninput=()=>{try{localStorage.setItem('dict',$('dict').value)}catch{}};
 
 /* ---------- vẽ giao diện ---------- */
-function lock(){const b=!!busy||!!rec;for(const i of['auto','fix','export','show','cut','del','add','addT'])$(i).disabled=b||!file;$('undo').disabled=b||!undo.length;$('redo').disabled=b||!redo.length;$('rec').disabled=!!busy||!file;$('rec').textContent=rec?'Dừng thu':'Thu giọng';for(const l of document.querySelectorAll('label.btn'))l.classList.toggle('off',b);for(const e of document.querySelectorAll('#panel section'))e.inert=b}
+function lock(){const b=!!busy||!!rec;for(const i of['auto','fix','trs','export','show','cut','del','add','addT'])$(i).disabled=b||!file;$('undo').disabled=b||!undo.length;$('redo').disabled=b||!redo.length;$('rec').disabled=!!busy||!file;icon('rec',rec?'stop':'mic',rec?'Dừng thu':'Bấm để thu');$('rec').classList.toggle('on',!!rec);$('recH').textContent=rec?(rec.mr?'Đang thu. Bấm để dừng':'Chuẩn bị...'):'Bấm để ghi âm, bấm lần nữa để dừng';for(const l of document.querySelectorAll('label.btn'))l.classList.toggle('off',b);for(const e of document.querySelectorAll('#panel section'))e.inert=b}
+const learned=()=>{try{return JSON.parse(localStorage.getItem('hoc'))||[]}catch{return[]}};
+function learn(a,b){a=a?.trim();b=b?.trim();if(!a||!b||a===b)return;const l=learned().filter(x=>x[0]!==a);l.push([a,b]);try{localStorage.setItem('hoc',JSON.stringify(l.slice(-60)))}catch{}}
 function input(o,k,ph,cls,after){const i=el('input',cls);i.type='text';i.value=o[k]||'';i.placeholder=ph;i.setAttribute('aria-label',ph);let m=false;i.onfocus=()=>{m=false};i.oninput=()=>{if(!m){mark();lock();m=true}o[k]=i.value;after?.();save()};return i}
+function area(t){const a=el('textarea');a.rows=2;a.value=t.l1||'';a.placeholder='Nội dung chính (xuống hàng tùy ý)';a.setAttribute('aria-label','Nội dung chính');let m=false;a.onfocus=()=>{m=false};a.oninput=()=>{if(!m){mark();lock();m=true}t.l1=a.value;const b=$('lt').querySelector(`[data-id="${t.id}"] span`);if(b)b.textContent=t.l1;save()};return a}
 function pick(k,id,go){sel={k,id};const p=picked();if(go&&p){const a=p.a??p.start,b=p.b??p.start+p.len;if(cur()<a||cur()>=b)seek(a+.02)}paintSel()}
-function paintSel(){document.querySelectorAll('[data-id]').forEach(e=>e.classList.toggle('sel',e.dataset.id===sel?.id));const c=sel?.k==='clips'&&picked();$('gainR').hidden=!c;if(c){$('gain').value=c.gain*100;$('gainT').textContent=Math.round(c.gain*100)+'%'}}
+function paintSel(){document.querySelectorAll('[data-id]').forEach(e=>e.classList.toggle('sel',e.dataset.id===sel?.id));document.body.classList.toggle('picked',!!sel);for(const b of document.querySelectorAll('#ctx [data-k]'))b.hidden=!sel||!b.dataset.k.includes(sel.k);const c=sel?.k==='clips'&&picked();$('gainR').hidden=!c;if(c){$('gain').value=c.gain*100;$('gainT').textContent=Math.round(c.gain*100)+'%'}}
 function render(){
   S.subs.sort((a,b)=>a.a-b.a);S.clips.sort((a,b)=>a.start-b.start);if(sel&&!picked())sel=null;
   $('en').checked=S.en;$('vol').value=S.vol;$('volT').textContent=S.vol+'%';video.volume=S.vol/100;$('volR').hidden=!orig;$('size').value=S.size??=SUB.size;$('sizeT').textContent=S.size;
   $('list').replaceChildren(...S.subs.map(s=>{const d=el('div','item');d.dataset.id=s.id;const t=el('button','t',fmt(s.a));t.onclick=()=>{pick('subs',s.id);seek(s.a+.02)};
-    const v=input(s,'vi','Tiếng Việt','',()=>{const b=$('ls').querySelector(`[data-id="${s.id}"] span`);if(b)b.textContent=s.vi});v.addEventListener('focus',()=>pick('subs',s.id,true));d.append(t,v);if(S.en)d.append(input(s,'en','Tiếng Anh','en'));return d}));
+    const v=input(s,'vi','Tiếng Việt','',()=>{const b=$('ls').querySelector(`[data-id="${s.id}"] span`);if(b)b.textContent=s.vi});let v0='';v.addEventListener('focus',()=>{v0=s.vi;pick('subs',s.id,true)});v.addEventListener('blur',()=>{if(v0!==s.vi){learn(v0,s.vi);delete s.ngo;d.classList.remove('ngo')}});if(s.ngo){d.classList.add('ngo');d.title='Claude chưa chắc câu này'}d.append(t,v);if(S.en)d.append(input(s,'en','Tiếng Anh','en'));return d}));
   if(!S.subs.length)$('list').append(el('p','note','Chưa có câu nào. Thu giọng xong thì bấm Tạo tự động.'));
   $('tlist').replaceChildren(...S.titles.map(t=>{const d=el('div','item');d.dataset.id=t.id;const b=el('button','t',fmt(t.a));b.onclick=()=>{pick('titles',t.id);seek(t.a+.02)};
-    const f=el('div','fields');f.append(input(t,'l1','Tên thiết bị, nội dung chính','',()=>{const b=$('lt').querySelector(`[data-id="${t.id}"] span`);if(b)b.textContent=t.l1}),input(t,'l2','Câu hỏi, dòng phụ'),input(t,'l3','Tiếng Anh','en'));f.querySelectorAll('input').forEach(i=>i.addEventListener('focus',()=>pick('titles',t.id)));
-    const l=el('label'),c=el('input');c.type='checkbox';c.checked=!!t.sig;c.onchange=()=>{mark();t.sig=c.checked;render()};l.append(c,' Kèm @haidangfire');f.append(l);d.append(b,f);return d}));
+    const f=el('div','fields');f.append(area(t),input(t,'l2','Câu hỏi, dòng phụ'),input(t,'l3','Tiếng Anh','en'));f.querySelectorAll('input,textarea').forEach(i=>i.addEventListener('focus',()=>pick('titles',t.id)));
+    const l=el('label'),c=el('input');c.type='checkbox';c.checked=!!t.sig;c.onchange=()=>{mark();t.sig=c.checked;render()};l.append(c,' Kèm @haidangfire');const z=el('label'),q=el('input');q.type='range';q.min=60;q.max=160;q.value=(t.size||1)*100;q.style.width='130px';q.onpointerdown=()=>mark();q.oninput=()=>{t.size=q.value/100;save()};z.append('Cỡ ',q);f.append(z,l);d.append(b,f);return d}));
   if(!S.titles.length)$('tlist').append(el('p','note','Tự thêm, hoặc nhắn Claude trong khung chat viết tiêu đề.'));
-  $('hint').textContent=S.clips.length?'Nhấn giữ nửa giây để kéo dời. Chạm chọn rồi kéo hai mép trắng để cắt ngắn.':'Vuốt timeline tới chỗ cần nói rồi bấm Thu giọng.';
+  $('noV').hidden=S.clips.length>0;$('noS').hidden=S.subs.length>0;$('bg').checked=!!S.bg;
   timeline();paintSel();lock();if(key)save();
 }
 let nodes=[];
 function ruler(){const stp=[.5,1,2,5,10,30,60].find(s=>s*px>=64)||60,r=[];for(let t=0;t<dur;t+=stp){const s=el('span','',stp<1?fmt(t):`${t/60|0}:${String(t%60).padStart(2,'0')}`);s.style.left=t*px+'px';r.push(s)}$('ruler').replaceChildren(...r)}
-function layout(){$('track').style.width=$('lo').style.width=Math.ceil(dur*px)+'px';ruler();for(const n of nodes)n.p()} // chỉ dời chỗ, không dựng lại
+function layout(){$('track').style.width=$('lf').style.width=Math.ceil(dur*px)+'px';ruler();for(const n of nodes)n.p()} // chỉ dời chỗ, không dựng lại
 function follow(){const b=$('tl');if(Math.abs(b.scrollLeft-cur()*px)>.6)b.scrollLeft=cur()*px}
 function timeline(){
   nodes=[];
@@ -280,11 +325,11 @@ function timeline(){
     if(k==='clips'){const c=el('canvas');q.append(c);wave(c,takes.get(o.take).peaks,o.skip,o.len)}else q.append(el('span','',k==='subs'?o.vi:o.l1||'Tiêu đề'));
     d.append(el('i'),el('i'));const n={d,o,k,A,B,p(){d.style.left=A(o)*px+'px';d.style.width=Math.max(6,(B(o)-A(o))*px-1)+'px'}};d._n=n;n.p();nodes.push(n);return d}));
   lane('lt','titles',o=>o.a,o=>o.b);lane('ls','subs',o=>o.a,o=>o.b);lane('lv','clips',o=>o.start,o=>o.start+o.len);
-  $('lo').hidden=!orig;$('track').style.height=(orig?186:160)+'px';if(orig){origPeaks(orig);wave($('lo'),orig.peaks,0,dur,'#8c8078')}
+  drawFilm();
   layout();follow();
 }
 function origPeaks(b){if(b.peaks)return;const x=b.getChannelData(0),n=Math.ceil(b.duration*50),p=new Float32Array(n),k=x.length/n;for(let i=0;i<n;i++){let m=0;for(let j=i*k|0;j<(i+1)*k;j+=8)m=Math.max(m,Math.abs(x[j]));p[i]=m}b.peaks=p}
-function wave(c,p,skip,len,col='#5e2c0c'){const w=Math.min(8000,Math.max(8,len*px|0)),h=48;c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle=col;for(let i=0;i<w;i++){const v=p[Math.floor((skip+len*i/w)*50)]||0,y=Math.max(1,Math.min(1,v*1.4)*h*.9);g.fillRect(i,(h-y)/2,1,y)}}
+function wave(c,p,skip,len,col='#9fe9f2'){const w=Math.min(8000,Math.max(8,len*px|0)),h=48;c.width=w;c.height=h;const g=c.getContext('2d');g.fillStyle=col;for(let i=0;i<w;i++){const v=p[Math.floor((skip+len*i/w)*50)]||0,y=Math.max(1,Math.min(1,v*1.4)*h*.9);g.fillRect(i,(h-y)/2,1,y)}}
 /* Thao tác timeline kiểu CapCut: vuốt để tua, nhấn giữ 0,4 giây mới dời được đoạn, chụm hai ngón để phóng */
 let lifted=false,pinch=null,holdT=0;
 const tl=$('tl');
@@ -325,29 +370,43 @@ $('zoom').oninput=()=>zoom(+$('zoom').value);
 /* Bảng phụ đề, tiêu đề, âm thanh */
 function tab(n){for(const s of document.querySelectorAll('#panel section'))s.hidden=s.dataset.s!==n;for(const b of document.querySelectorAll('[data-tab]'))b.classList.toggle('on',b.dataset.tab===n&&document.body.classList.contains('open'));}
 for(const b of document.querySelectorAll('[data-tab]'))b.onclick=()=>{const again=b.classList.contains('on')&&matchMedia('(max-width:820px)').matches;document.body.classList.toggle('open',!again);tab(b.dataset.tab);fitStage()};
+$('noS').onclick=()=>{document.body.classList.add('open');tab('sub')};
 $('close').onclick=()=>{document.body.classList.remove('open');tab(document.querySelector('#panel section:not([hidden])').dataset.s)};
 $('size').onpointerdown=()=>mark();$('size').oninput=()=>{S.size=+$('size').value;$('sizeT').textContent=S.size;try{localStorage.setItem('size',S.size)}catch{}save()};
+$('bg').onchange=()=>{mark();S.bg=$('bg').checked;render()};
+const moved=()=>{const p=picked();if(!p)return false;const far=(x,y,a,b)=>Math.abs(x-a)>.004||Math.abs(y-b)>.004;return sel.k==='subs'?far(p.x??S.x,p.y??S.y,SUB.x,SUB.y):sel.k==='titles'&&far(p.x??TIT.x,p.y??TIT.y,TIT.x,TIT.y)};
+$('home').onclick=()=>{const p=picked();if(!p||busy)return;mark();if(sel.k==='titles'){p.x=TIT.x;p.y=TIT.y}else if(p.x==null||$('all').checked){S.x=SUB.x;S.y=SUB.y;for(const s of S.subs){delete s.x;delete s.y}}else{p.x=SUB.x;p.y=SUB.y}render()};
+$('back').onclick=()=>{sel=null;paintSel()};
+$('edit').onclick=()=>{const p=picked();if(!p)return;const n=sel.k==='clips'?'aud':sel.k==='titles'?'tit':'sub';document.body.classList.remove('rec');document.body.classList.add('open');tab(n);const i=$('panel').querySelector(`[data-id="${p.id}"] input,[data-id="${p.id}"] textarea`);i?.scrollIntoView({block:'center'});i?.focus({preventScroll:true})};
+$('recO').onclick=$('noV').onclick=()=>{if(!busy)document.body.classList.add('rec')};
+$('recX').onclick=()=>{if(rec)return stopRec();document.body.classList.remove('rec')};
+$('recD').onclick=()=>{if(rec)return stopRec();if(busy||!S.clips.some(c=>c.id===lastTake))return say('Chưa có đoạn nào vừa thu.');$('undo').click()};
 $('en').onchange=()=>{mark();S.en=$('en').checked;render()};
 $('vol').onpointerdown=$('gain').onpointerdown=()=>mark();
 $('vol').oninput=()=>{S.vol=+$('vol').value;S.volSet=true;$('volT').textContent=S.vol+'%';video.volume=S.vol/100;save()};
 $('gain').oninput=()=>{const c=picked();if(c){c.gain=$('gain').value/100;$('gainT').textContent=$('gain').value+'%';save()}};$('gain').onchange=replay;
 $('add').onclick=()=>{const a=cur(),n=S.subs.find(s=>s.a>a),b=Math.min(a+2,n?n.a:dur);if(b-a<.2||S.subs.some(s=>a>=s.a&&a<s.b))return say('Chỗ này đã có câu khác. Dời vạch trắng tới khoảng trống.');say('');mark();const s={id:uid(),a,b,vi:'',en:''};S.subs.push(s);sel={k:'subs',id:s.id};render();document.body.classList.add('open');tab('sub');$('list').querySelector(`[data-id="${s.id}"] input`).focus()};
-$('addT').onclick=()=>{mark();const t={id:uid(),a:0,b:dur,l1:'',l2:'',l3:'',sig:true,x:TIT.x,y:TIT.y};S.titles.push(t);sel={k:'titles',id:t.id};render();$('tlist').querySelector(`[data-id="${t.id}"] input`).focus()};
+$('addT').onclick=()=>{mark();const t={id:uid(),a:0,b:dur,l1:'',l2:'',l3:'',sig:false,size:1,x:TIT.x,y:TIT.y};S.titles.push(t);sel={k:'titles',id:t.id};render();document.body.classList.remove('rec');document.body.classList.add('open');tab('tit');$('tlist').querySelector(`[data-id="${t.id}"] textarea`).focus()};
+$('ghost').onclick=()=>{if(!busy&&!rec)$('addT').click()};
 
 /* ---------- chữ trên hình ---------- */
-const fonts=()=>Promise.all(['400 40px Inter','500 40px Inter','italic 400 40px Inter','600 40px Lora'].map(f=>document.fonts.load(f,'Tiếng Việt ắộữđ'))).catch(()=>{});
+const fonts=()=>Promise.all(['400 40px Inter','500 40px Inter','italic 400 40px Inter','600 40px Lora','600 40px "Hanken Grotesk"'].map(f=>document.fonts.load(f,'Tiếng Việt ắộữđ'))).catch(()=>{});
 function draw(g,W,H,t){
   const k=Math.min(W,H)/1080,bx=[],fit=(f,s,tx,m)=>{let n=s*k;g.font=f(n);const w=g.measureText(tx).width;if(w>m){n*=m/w;g.font=f(n)}return n};
   const shade=()=>{g.shadowColor='rgba(0,0,0,.75)';g.shadowBlur=5*k;g.shadowOffsetY=2*k;g.textBaseline='alphabetic'};
   for(const o of S.titles){if(t<o.a||t>=o.b)continue;const x=(o.x??TIT.x)*W,y=(o.y??TIT.y)*H;let yy=y,mw=0;g.save();shade();g.textAlign='left';
-    for(const[tx,f,s,c]of[[o.l1,n=>`600 ${n}px Lora, serif`,66,'#fff'],[o.l2,n=>`400 ${n}px Inter, sans-serif`,40,'#fff'],[o.l3,n=>`italic 400 ${n}px Inter, sans-serif`,33,'rgb(236,150,120)'],[o.sig?'@haidangfire':'',n=>`500 ${n}px Inter, sans-serif`,28.5,'#fff']]){
-      if(!tx?.trim())continue;const n=fit(f,s,tx,Math.max(200*k,W-x-45*k));yy+=n*1.12;g.fillStyle=c;g.fillText(tx,x,yy);mw=Math.max(mw,g.measureText(tx).width);yy+=n*.26}
+    const z=o.size||1,lora=n=>`600 ${n}px Lora, serif`,n1=66*k*z,mx=Math.min(720*z*k,W-x-45*k);g.font=lora(n1);
+    const big=(o.l1||'').split('\n').flatMap(p=>{const out=[];let c='';for(const w of p.trim().split(/\s+/)){const n=c?c+' '+w:w;if(c&&g.measureText(n).width>mx){out.push(c);c=w}else c=n}if(c)out.push(c);return out});
+    // khoảng cách dòng đo theo video đã đăng
+    const put=(tx,f,s,c,gap)=>{if(!tx?.trim())return;const n=fit(f,s*z,tx,Math.max(200*k,W-x-45*k));yy+=yy===y?n:gap*z*k;g.fillStyle=c;g.fillText(tx,x,yy);mw=Math.max(mw,g.measureText(tx).width)};
+    for(const l of big)put(l,lora,66,'#fff',67);
+    put(o.l2,n=>`400 ${n}px Inter, sans-serif`,40,'#fff',50);put(o.l3,n=>`italic 400 ${n}px Inter, sans-serif`,33,'rgb(236,150,120)',44);put(o.sig?'@haidangfire':'',n=>`500 ${n}px Inter, sans-serif`,28.5,'#fff',42);yy+=12*k;
     g.restore();if(mw)bx.push({k:'titles',o,x,y,w:mw,h:yy-y})}
   const s=S.subs.find(s=>t>=s.a&&t<s.b);
-  if(s){const n=(S.size||SUB.size)*SUB.unit*k,lh=n*1.28,X=(s.x??S.x)*W,base=(s.y??S.y)*H,pad=SUB.pad*k,mx=Math.min(SUB.maxW*k,W*.94)-2*pad;let L=W,R=0,t0=0,b0=0;
-    const rows=(tx,mw)=>{g.font=`400 ${n}px Inter, sans-serif`;const o=[];let c=[];for(const w of tx.trim().split(/\s+/)){if(c.length&&(c.length>=mw||g.measureText([...c,w].join(' ')).width>mx)){o.push(c.join(' '));c=[]}c.push(w)}o.push(c.join(' '));return o};
-    const box=(ls,top)=>{g.font=`400 ${n}px Inter, sans-serif`;const w=Math.max(...ls.map(l=>g.measureText(l).width))+2*pad,h=ls.length*lh+n*.45,cx=clamp(X,w/2,Math.max(w/2,W-w/2));
-      g.fillStyle=SUB.bg;g.beginPath();g.roundRect(cx-w/2,top,w,h,SUB.r*k);g.fill();g.save();shade();g.fillStyle='#fff';g.textAlign='center';ls.forEach((l,i)=>g.fillText(l,cx,top+n*.225+lh*(i+.5)+n*.36));g.restore();L=Math.min(L,cx-w/2);R=Math.max(R,cx+w/2);return top+h};
+  if(s){const n=(S.size||SUB.size)*SUB.unit*k,lh=n*1.2,X=(s.x??S.x)*W,base=(s.y??S.y)*H,pad=SUB.pad*k,mx=Math.min(SUB.maxW*k,W*.94)-2*pad;let L=W,R=0,t0=0,b0=0;
+    const rows=(tx,mw)=>{g.font=SUB.f(n);const o=[];let c=[];for(const w of tx.trim().split(/\s+/)){if(c.length&&(c.length>=mw||g.measureText([...c,w].join(' ')).width>mx)){o.push(c.join(' '));c=[]}c.push(w)}o.push(c.join(' '));return o};
+    const box=(ls,top)=>{g.font=SUB.f(n);const w=Math.max(...ls.map(l=>g.measureText(l).width))+2*pad,h=ls.length*lh+n*.45,cx=clamp(X,w/2,Math.max(w/2,W-w/2));
+      if(S.bg){g.fillStyle=SUB.bg;g.beginPath();g.roundRect(cx-w/2,top,w,h,SUB.r*k);g.fill()}g.save();shade();g.fillStyle='#fff';g.textAlign='center';ls.forEach((l,i)=>g.fillText(l,cx,top+n*.225+lh*(i+.5)+n*.36));g.restore();L=Math.min(L,cx-w/2);R=Math.max(R,cx+w/2);return top+h};
     const vi=s.vi.trim()?rows(s.vi,WORDS):[],en=S.en&&s.en?.trim()?rows(s.en,99):[],hv=vi.length?vi.length*lh+n*.45:0,he=en.length?en.length*lh+n*.45+SUB.gap*k:0;
     t0=clamp(base-hv,0,Math.max(0,H-hv-he));b0=t0;if(vi.length)b0=box(vi,t0);if(en.length)b0=box(en,b0+(vi.length?SUB.gap*k:0));
     if(R>L)bx.push({k:'subs',o:s,x:L,y:t0,w:R-L,h:b0-t0})}
@@ -371,7 +430,7 @@ function tick(){
   requestAnimationFrame(tick);if(!file||!video.videoWidth||!pw)return;const W=over.width,H=over.height,t=cur();
   const g=over.getContext('2d');g.clearRect(0,0,W,H);if(held&&video.paused&&!busy&&(video.seeking||video.readyState<2))g.drawImage(hold,0,0,W,H);boxes=draw(g,W,H,t);
   if(!busy&&sel)for(const b of boxes)if(b.o.id===sel.id){const m=W*.015;g.strokeStyle='#fff';g.lineWidth=Math.max(1,W/400);g.setLineDash([W/60,W/80]);g.strokeRect(b.x-m,b.y-m,b.w+2*m,b.h+2*m);g.setLineDash([])}
-  $('time').textContent=`${fmt(t)} / ${fmt(dur)}`;if(!video.paused)follow();
+  $('time').textContent=`${fmt(t)} / ${fmt(dur)}`;$('ghost').hidden=!!busy||!!rec||!video.paused||S.titles.length>0;$('home').hidden=!!busy||!!rec||!moved();if(!video.paused)follow();
   if(rec?.mr){let r=$('rec1');if(!r){r=el('div');r.id='rec1';$('lv').append(r)}r.style.left=rec.start*px+'px';r.style.width=Math.max(0,t-rec.start)*px+'px'}
   const id=S.subs.find(s=>t>=s.a&&t<s.b)?.id;if(id!==last){last=id;if(id&&!video.paused){const i=$('list').querySelector(`[data-id="${id}"]`),p=$('panel');if(i&&p.scrollHeight>p.clientHeight&&getComputedStyle(p).maxHeight!=='none')p.scrollTop+=i.getBoundingClientRect().top-p.getBoundingClientRect().top-90}}
 }
