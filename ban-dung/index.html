@@ -78,6 +78,11 @@ html,body{height:100%}body{display:flex;flex-direction:column;height:100dvh;over
 #panel{grid-area:p;background:var(--panel);border-radius:10px;padding:12px;overflow:auto;position:relative}
 #panel button,#panel .btn{background:var(--bg)}#panel .main{background:var(--red)}
 #close{display:none}
+section[data-s=chat]:not([hidden]){display:flex;flex-direction:column;gap:8px;height:100%}
+#log{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.ms{max-width:88%;padding:8px 12px;border-radius:12px;background:var(--bg);white-space:pre-wrap;overflow-wrap:anywhere;align-self:flex-start}.ms.toi{align-self:flex-end;background:#0d5a66}
+.ms small{display:block;color:var(--dim);font-size:13px;margin-top:4px}
+#chatF{display:flex;gap:8px}#chatI{min-height:46px;height:46px;resize:none}#show{align-self:flex-start;font-size:14px;min-height:40px}
 section>.row{margin-bottom:10px}
 .item{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 8px;padding:6px;border-radius:8px;background:var(--bg);margin-top:6px}
 .item.sel{box-shadow:inset 0 0 0 2px var(--red)}
@@ -91,7 +96,7 @@ summary{cursor:pointer;color:var(--dim);min-height:32px;margin-top:10px}textarea
 header{flex-wrap:nowrap;padding:6px 10px;gap:6px}h1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header button,header .btn{padding:6px 10px;font-size:14px!important;min-height:40px}
 #work{grid-template-columns:minmax(0,1fr);grid-template-areas:"s" "b" "t" "k";padding:6px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
 #tl{min-height:236px}#zoomL{display:none}
-#panel{display:none;padding-top:8px}.open #panel{display:block}.open #trans,.open #tlw,.open #kbox{display:none}
+#panel{display:none;padding-top:8px}.open #panel{display:block}.open #panel:has([data-s=chat]:not([hidden])){display:flex;flex-direction:column}.open #panel [data-s=chat]{flex:1;min-height:0;height:auto}.open #trans,.open #tlw,.open #kbox{display:none}
 .open #work{grid-template-areas:"s" "p";grid-template-rows:minmax(0,38fr) minmax(0,62fr)}
 #close{display:flex;margin:0 0 8px auto;min-height:38px;position:sticky;top:0;z-index:1}
 }
@@ -119,13 +124,18 @@ header{flex-wrap:nowrap;padding:6px 10px;gap:6px}h1{font-size:16px;white-space:n
     <div class="row"><label id="zoomL">Phóng <input id="zoom" type="range" min="8" max="260" value="70" style="width:110px;vertical-align:middle"></label><button id="undo" aria-label="Hoàn tác"><svg><use href="#i-undo"/></svg></button><button id="redo" aria-label="Làm lại"><svg><use href="#i-redo"/></svg></button></div></div>
   <div id="tlw"><div id="tl"><div id="wrap"><div id="track"><div id="ruler"></div><canvas class="lane" id="lf"></canvas><div class="lane" id="lv"></div><div class="lane" id="ls"></div><div class="lane" id="lt"></div><button class="no" id="noV" style="top:94px;height:44px">+ Thu giọng, thêm âm thanh</button><button class="no" id="noS" style="top:146px;height:38px">+ Thêm phụ đề</button><span class="ic" style="top:104px"><svg><use href="#i-nhac"/></svg></span><span class="ic" style="top:153px"><svg><use href="#i-phude"/></svg></span><span class="ic" style="top:198px"><svg><use href="#i-chu"/></svg></span></div></div></div><div id="head"></div></div>
   <div id="kbox">
-    <div id="tools" class="bar"><button id="recO"><svg><use href="#i-mic"/></svg>Thu giọng</button><button data-tab="aud"><svg><use href="#i-nhac"/></svg>Âm thanh</button><button data-tab="sub"><svg><use href="#i-phude"/></svg>Phụ đề</button><button data-tab="tit"><svg><use href="#i-chu"/></svg>Tiêu đề</button><button id="show" hidden><svg><use href="#i-gui"/></svg>Gửi Claude</button></div>
-    <div id="ctx" class="bar"><button id="back" aria-label="Quay lại"><svg><use href="#i-lui"/></svg></button><button id="cut" data-k="clips subs"><svg><use href="#i-cat"/></svg>Tách</button><button id="edit" data-k="clips subs titles"><svg><use href="#i-sua"/></svg>Chỉnh</button><button id="del" data-k="clips subs titles"><svg><use href="#i-xoa"/></svg>Xóa</button></div>
+    <div id="tools" class="bar"><button id="recO"><svg><use href="#i-mic"/></svg>Thu giọng</button><button data-tab="aud"><svg><use href="#i-nhac"/></svg>Âm thanh</button><button data-tab="sub"><svg><use href="#i-phude"/></svg>Phụ đề</button><button data-tab="tit"><svg><use href="#i-chu"/></svg>Tiêu đề</button><button data-tab="chat" id="chatB" hidden><svg><use href="#i-gui"/></svg>Nhờ Claude</button></div>
+    <div id="ctx" class="bar"><button id="back" aria-label="Quay lại"><svg><use href="#i-lui"/></svg></button><button id="cut" data-k="clips subs"><svg><use href="#i-cat"/></svg>Tách</button><button id="edit" data-k="clips subs titles"><svg><use href="#i-sua"/></svg>Chỉnh</button><button data-tab="chat" id="chatC" hidden><svg><use href="#i-gui"/></svg>Nhờ Claude</button><button id="del" data-k="clips subs titles"><svg><use href="#i-xoa"/></svg>Xóa</button></div>
     <div id="recs"><div class="row"><button id="recD"><svg><use href="#i-undo"/></svg>&nbsp;Thu lại</button><b>Bản ghi âm</b><button id="recX" aria-label="Xong"><svg><use href="#i-ok"/></svg></button></div>
       <button id="rec" class="main" aria-label="Bấm để thu"><svg><use href="#i-mic"/></svg></button><p id="recH"></p></div>
   </div>
   <div id="panel">
     <button id="close">Xong</button>
+    <section data-s="chat">
+      <div id="log" aria-live="polite"></div>
+      <form id="chatF"><textarea id="chatI" rows="1" placeholder="Nhắn Claude sửa gì..." aria-label="Nhắn Claude"></textarea><button class="main">Gửi</button></form>
+      <button id="show" hidden>Gửi hình cho ảnh bìa</button>
+    </section>
     <section data-s="sub">
       <div class="row"><button id="auto" class="main">Tạo phụ đề tự động</button><button id="fix" hidden>Claude soát lại</button><button id="trs" hidden>Dịch tiếng Anh</button><button id="add">Thêm câu</button></div>
       <div class="row"><label>Cỡ chữ <input type="range" id="size" min="6" max="20" step="1" style="width:110px;vertical-align:middle"> <span id="sizeT"></span></label><label><input type="checkbox" id="en"> Hiện tiếng Anh</label><label><input type="checkbox" id="bg"> Nền mờ sau chữ</label><label><input type="checkbox" id="all"> Kéo khung cho mọi câu</label></div>

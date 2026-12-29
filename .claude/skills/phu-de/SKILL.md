@@ -23,6 +23,7 @@ Anh mở video, tự thu giọng, kéo thả, tạo phụ đề, xuất file nga
 3. Thiếu `rev` mới thì trang không nhận.
 
 ## Nội dung
+- Trang có khung chat "Nhờ Claude": Claude trong trang sửa thẳng phụ đề, tiêu đề, giọng. Claude đó không thấy cuộc trò chuyện bên ngoài. Ảnh bìa làm ở khung chat ngoài, sau khi anh bấm "Gửi hình cho ảnh bìa" (trong Nhờ Claude).
 - Trang tự nhờ Claude soát ngay sau khi tạo phụ đề (kèm 4 hình trong video, danh sách từ hay dùng, chỗ anh từng sửa tay). Máy nghe hay sai từ tiếng Anh: "kẹt mạng" = cạc mạng, "hojiki latitu" = Hochiki Latitude.
 - Tiêu đề: `l1` Lora 66 (có thể có \n), `l2` Inter 40, `l3` tiếng Anh Inter nghiêng 33, góc trái trên; `size` là hệ số 0.6–1.6.
 - Phụ đề Việt tối đa 6 chữ một hàng (trang tự xuống hàng nếu dài hơn).
