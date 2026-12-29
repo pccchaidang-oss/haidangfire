@@ -10,12 +10,12 @@ Trang: https://claude.ai/artifact/LAaUbk2obggSSRfzLc8sgv (slug `9b33f56c-d96b-47
 Anh mở video, tự thu giọng, kéo thả, tạo phụ đề, xuất file ngay trên trang. Claude đọc và sửa chữ qua cơ sở dữ liệu của trang; trang đang mở tự cập nhật, anh bấm Hoàn tác được. Video và giọng thu nằm trên máy anh, Claude không đọc được.
 
 ## Đọc
-`db_list` tập `duan`, lấy bản có `at` mới nhất (hoặc đúng `name` anh nói). Có `anh` thì xem hình bằng `read_asset` (12 hình trong video, có mốc giây).
+`db_list` tập `duan`, lấy bản có `at` mới nhất (hoặc đúng `name` anh nói). Có `anh` thì xem hình bằng `read_asset` (12 hình trong video, có mốc giây). Có `nen` thì `nen.id` là khung hình sạch cỡ 1080 anh chọn làm nền ảnh bìa, `nen.t` là giây; làm ảnh bìa theo skill `haidangfire`. `mic` ghi lỗi micro gần nhất nếu có.
 
 `S` gồm:
 - `subs`: `{id, a, b, vi, en, x?, y?}`. `a`, `b` là giây. `x` là tâm khung, `y` là mép dưới khung Việt, tính theo tỉ lệ 0–1.
 - `titles`: `{id, a, b, l1, l2, l3, sig, x, y}`. `l1` tên thiết bị, `l2` câu hỏi "… làm sao?", `l3` tiếng Anh có "?", `sig` kèm @haidangfire. Vị trí mặc định x 0.0417, y 0.1052.
-- `clips`: các đoạn giọng. `en`: có hiện tiếng Anh không. `x`, `y`: vị trí phụ đề chung.
+- `clips`: các đoạn giọng. `en`: có hiện tiếng Anh không. `x`, `y`: vị trí phụ đề chung. `size`: cỡ chữ phụ đề, anh dùng 11.
 
 ## Ghi
 1. Đọc lại ngay trước khi ghi, lấy `version`.
@@ -23,6 +23,7 @@ Anh mở video, tự thu giọng, kéo thả, tạo phụ đề, xuất file nga
 3. Thiếu `rev` mới thì trang không nhận.
 
 ## Nội dung
+- Phụ đề Việt tối đa 6 chữ một hàng (trang tự xuống hàng nếu dài hơn).
 - Soát chính tả, tên thiết bị, số; giữ nguyên lời anh nói. Không chắc thì hỏi.
 - Đơn giản, như người thật làm. Không giọng AI, không khẩu hiệu bán hàng, không tự thêm cảnh báo an toàn. Theo skill `haidangfire`.
 - Tiếng Anh: dịch đủ mọi câu, một dòng, đặt `en: true`.

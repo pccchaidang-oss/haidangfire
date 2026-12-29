@@ -27,32 +27,45 @@ h1{font:600 20px/1.2 Lora,serif;margin:0;margin-right:auto}h2{font-size:17px;mar
 #bar{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),#ff8c00)}
 #drop{display:grid;place-items:center;text-align:center;min-height:70vh;margin:14px;padding:24px;border:2px dashed var(--line);border-radius:14px}
 #drop.over{border-color:var(--red)}#drop p{color:var(--dim);max-width:44ch}
-#work{display:grid;grid-template-columns:minmax(0,auto) minmax(320px,1fr);grid-template-areas:"s p" "t t";gap:12px;padding:12px 14px}
-#sbox{grid-area:s;display:flex;justify-content:center}
-#stage{position:relative;line-height:0;background:#000;border-radius:8px;overflow:hidden;align-self:start}
-#video{display:block;max-width:100%;max-height:54vh}
+html,body{height:100%}body{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
+#drop{flex:1;min-height:0}
+#work{flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr) minmax(340px,46%);grid-template-rows:minmax(0,1fr) auto auto auto;grid-template-areas:"s p" "b b" "t t" "k k";gap:8px;padding:8px 14px 10px}
+#sbox{grid-area:s;display:grid;place-items:center;overflow:hidden}
+#stage{position:relative;line-height:0;background:#000;border-radius:8px;overflow:hidden}
+#video{display:block;width:100%;height:100%;object-fit:contain}
 #over{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
-#count{position:absolute;inset:0;display:grid;place-items:center;font:600 100px/1 Inter;text-shadow:0 3px 12px #000;pointer-events:none}
+#count{position:absolute;inset:0;display:grid;place-items:center;font:600 90px/1 Inter;text-shadow:0 3px 12px #000;pointer-events:none}
 #live{position:absolute;top:10px;right:10px;background:var(--red);border-radius:6px;padding:6px 10px;font:600 14px/1.2 Inter;pointer-events:none}
-#panel{grid-area:p;background:var(--panel);border-radius:10px;padding:12px;max-height:54vh;min-height:300px;overflow:auto}
-#panel button,#panel .btn{background:var(--bg)}#panel .main{background:var(--red)}
-section+section{border-top:1px solid var(--line);margin-top:14px;padding-top:14px}
-section>.row{margin-bottom:10px}
-#tbox{grid-area:t;background:var(--panel);border-radius:10px;padding:10px}
-#time{font-variant-numeric:tabular-nums;color:var(--dim);margin-right:auto;font-size:15px}
-#tl{overflow-x:auto;margin-top:10px;position:relative}
-#track{position:relative;height:190px}
-#ruler{position:absolute;left:0;top:0;height:26px;right:0;cursor:pointer;touch-action:none;background:var(--bg);border-radius:4px}
-#ruler span{position:absolute;font-size:13px;color:var(--dim);padding-left:4px;line-height:26px;border-left:1px solid var(--line);pointer-events:none}
-.lane{position:absolute;left:0;right:0;border-radius:4px;background:#ffffff08}
-#lt{top:32px;height:34px}#ls{top:72px;height:34px}#lv{top:112px;height:46px}#lo{top:164px;height:24px}
-.b{position:absolute;top:0;bottom:0;border-radius:6px;overflow:hidden;white-space:nowrap;font-size:13px;line-height:34px;padding:0 12px;cursor:grab;touch-action:none;user-select:none}
-#lt .b{background:#5b4d7c}#ls .b{background:#7a2824}#lv .b{background:var(--voice);color:#1c0f06;padding:0}
-.b canvas{position:absolute;inset:0;width:100%;height:100%}
-.b i{position:absolute;top:0;bottom:0;width:9px;background:#fff7;cursor:ew-resize;z-index:1}.b i:first-of-type{left:0}.b i:last-of-type{right:0}
-.b.sel{box-shadow:inset 0 0 0 2px #fff}
+#trans{grid-area:b;display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center}
+#trans .row{justify-content:flex-end;flex-wrap:nowrap}
+#time{font-variant-numeric:tabular-nums;color:var(--dim);font-size:14px}
+#tlw{grid-area:t;position:relative;background:var(--panel);border-radius:10px;overflow:hidden}
+#tl{overflow-x:auto;overflow-y:hidden;scrollbar-width:none;touch-action:pan-x;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:contain;cursor:grab}
+#tl::-webkit-scrollbar{display:none}
+#wrap{width:max-content;padding-inline:50%;box-sizing:content-box}
+#track{position:relative;height:160px}
+#ruler{position:absolute;inset:0 0 auto;height:24px}
+#ruler span{position:absolute;font-size:13px;color:var(--dim);padding-left:4px;line-height:24px;border-left:1px solid var(--line);pointer-events:none}
+.lane{position:absolute;left:0;right:0;border-radius:4px;background:#ffffff0a}
+#lt{top:28px;height:32px}#ls{top:66px;height:34px}#lv{top:106px;height:46px}#lo{top:158px;height:22px;pointer-events:none}
+.b{position:absolute;top:0;bottom:0;border-radius:6px;font-size:13px;line-height:33px}
+.in{position:absolute;inset:0;border-radius:6px;overflow:hidden;white-space:nowrap;padding:0 7px}
+#lt .in{background:#5b4d7c}#ls .in{background:#7a2824}#lv .in{background:var(--voice);padding:0}
+.in canvas{position:absolute;inset:0;width:100%;height:100%}
+.b i{display:none;position:absolute;top:-2px;bottom:-2px;width:16px;background:#fff;cursor:ew-resize;touch-action:none;z-index:2}
+.b i::before{content:"";position:absolute;inset:-6px -10px}.b i::after{content:"";position:absolute;inset:30% 7px;background:#0008}
+.b i:first-of-type{left:-15px;border-radius:6px 0 0 6px}.b i:last-of-type{right:-15px;border-radius:0 6px 6px 0}
+.b.sel{z-index:1}.b.sel i{display:block}.b.sel .in{box-shadow:inset 0 0 0 2px #fff;border-radius:0}
+.b.lift{z-index:3;opacity:.85;transform:translateY(-4px);filter:drop-shadow(0 6px 8px #000)}
 #rec1{position:absolute;top:0;bottom:0;background:var(--red);border-radius:6px}
-#head{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;z-index:2}
+#head{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#fff;pointer-events:none;z-index:4}
+#tools{grid-area:k;display:flex;gap:6px;overflow-x:auto;scrollbar-width:none}#tools button{flex:1 0 auto;padding:8px 12px}
+#tools .on{border-color:#fff}
+#hint{margin:0;padding:2px 10px 6px;font-size:13px;color:var(--dim);text-align:center;position:relative;z-index:5;background:var(--panel)}
+#panel{grid-area:p;background:var(--panel);border-radius:10px;padding:12px;overflow:auto;position:relative}
+#panel button,#panel .btn{background:var(--bg)}#panel .main{background:var(--red)}
+#close{display:none}
+section>.row{margin-bottom:10px}
 .item{display:grid;grid-template-columns:64px minmax(0,1fr);gap:4px 8px;padding:6px;border-radius:8px;background:var(--bg);margin-top:6px}
 .item.sel{box-shadow:inset 0 0 0 2px var(--red)}
 .item .t{padding:0;font-size:13px;font-variant-numeric:tabular-nums}
@@ -61,14 +74,21 @@ section>.row{margin-bottom:10px}
 .fields{display:grid;gap:4px}.fields label{padding:4px 8px}
 .note{color:var(--dim);font-size:14px;margin:6px 0 0}
 summary{cursor:pointer;color:var(--dim);min-height:32px;margin-top:10px}textarea{min-height:100px}
-@media(max-width:820px){#work{grid-template-columns:minmax(0,1fr);grid-template-areas:"s" "t" "p";padding:10px}#video{max-height:44vh}#panel{max-height:none}}
+@media(max-width:820px){
+header{flex-wrap:nowrap;padding:6px 10px;gap:6px}h1{font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}header button,header .btn{padding:6px 10px;font-size:14px!important;min-height:40px}
+#work{grid-template-columns:minmax(0,1fr);grid-template-areas:"s" "b" "t" "k";padding:6px 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
+#trans button{padding:6px 10px;font-size:14px}#zoomL{display:none}
+#panel{display:none;padding-top:8px}.open #panel{display:block}.open #trans,.open #tlw,.open #tools{display:none}
+.open #work{grid-template-areas:"s" "p";grid-template-rows:minmax(0,38fr) minmax(0,62fr)}
+#close{display:flex;margin:0 0 8px auto;min-height:38px;position:sticky;top:0;z-index:1}
+}
 </style>
 </head>
 <body>
 <header>
   <h1>Bàn dựng video</h1>
   <label class="btn" id="openL">Mở video<input id="file" type="file" accept="video/*,.mov,.mkv" hidden></label>
-  <button id="show" hidden>Gửi hình cho Claude xem</button>
+  <button id="show" hidden>Gửi Claude</button>
   <button id="export" class="main" disabled>Xuất video</button>
 </header>
 <div id="msg" role="status" hidden></div>
@@ -76,33 +96,24 @@ summary{cursor:pointer;color:var(--dim);min-height:32px;margin-top:10px}textarea
 <div id="drop"><div><h2>Mở video để bắt đầu</h2><p>Kéo video vào đây hoặc bấm Mở video. Thu giọng, kéo thả, làm phụ đề rồi xuất. Video nằm trên máy của anh, không tải lên.</p></div></div>
 <div id="work" hidden>
   <div id="sbox"><div id="stage"><video id="video" playsinline preload="auto"></video><canvas id="over"></canvas><div id="live" hidden>Đang thu</div><div id="count" hidden></div></div></div>
-  <div id="tbox">
-    <div class="row">
-      <button id="play" style="min-width:76px">Phát</button>
-      <button id="rec" class="main">Thu giọng</button>
-      <button id="cut">Cắt</button><button id="del">Xóa</button>
-      <button id="undo">Hoàn tác</button><button id="redo">Làm lại</button>
-      <span id="time"></span>
-      <label>Phóng <input id="zoom" type="range" min="15" max="240" value="70" style="width:90px;vertical-align:middle"></label>
-    </div>
-    <div id="tl"><div id="track"><div id="ruler"></div><div class="lane" id="lt"></div><div class="lane" id="ls"></div><div class="lane" id="lv"></div><canvas class="lane" id="lo"></canvas><div id="head"></div></div></div>
-    <p class="note" id="hint"></p>
-  </div>
+  <div id="trans"><span id="time"></span><button id="play" style="min-width:76px">Phát</button>
+    <div class="row"><label id="zoomL">Phóng <input id="zoom" type="range" min="8" max="260" value="70" style="width:110px;vertical-align:middle"></label><button id="undo">Hoàn tác</button><button id="redo">Làm lại</button></div></div>
+  <div id="tlw"><div id="tl"><div id="wrap"><div id="track"><div id="ruler"></div><div class="lane" id="lt"></div><div class="lane" id="ls"></div><div class="lane" id="lv"></div><canvas class="lane" id="lo"></canvas></div></div></div><div id="head"></div><p id="hint"></p></div>
+  <div id="tools"><button id="rec" class="main">Thu giọng</button><button id="cut">Cắt</button><button id="del">Xóa</button><button data-tab="sub">Phụ đề</button><button data-tab="tit">Tiêu đề</button><button data-tab="aud">Âm thanh</button></div>
   <div id="panel">
-    <section>
-      <div class="row"><h2 style="margin-right:auto">Phụ đề</h2><button id="auto" class="main">Tạo tự động</button><button id="fix" hidden>Claude soát chữ</button><button id="add">Thêm câu</button></div>
-      <div class="row"><label><input type="checkbox" id="all"> Kéo khung cho mọi câu</label><label><input type="checkbox" id="en"> Kèm tiếng Anh</label></div>
+    <button id="close">Xong</button>
+    <section data-s="sub">
+      <div class="row"><button id="auto" class="main">Tạo phụ đề tự động</button><button id="fix" hidden>Claude soát và dịch</button><button id="add">Thêm câu</button></div>
+      <div class="row"><label>Cỡ chữ <input type="range" id="size" min="6" max="20" step="1" style="width:110px;vertical-align:middle"> <span id="sizeT"></span></label><label><input type="checkbox" id="en"> Hiện tiếng Anh</label><label><input type="checkbox" id="all"> Kéo khung cho mọi câu</label></div>
       <div id="list"></div>
       <details><summary>Từ hay nghe sai</summary><textarea id="dict" aria-label="Từ hay nghe sai"></textarea><p class="note">Mỗi dòng: từ sai = từ đúng.</p></details>
     </section>
-    <section>
-      <div class="row"><h2 style="margin-right:auto">Tiêu đề</h2><button id="addT">Thêm tiêu đề</button></div>
-      <div id="tlist"></div>
-    </section>
-    <section>
-      <div class="row"><h2 style="margin-right:auto">Âm thanh</h2><label class="btn">Chèn file ghi âm<input id="afile" type="file" accept="audio/*,.m4a,.mp3,.wav" hidden></label></div>
+    <section data-s="tit"><div class="row"><button id="addT">Thêm tiêu đề</button></div><div id="tlist"></div></section>
+    <section data-s="aud">
+      <div class="row"><label class="btn">Chèn file ghi âm<input id="afile" type="file" accept="audio/*,.m4a,.mp3,.wav" hidden></label></div>
       <div class="row" id="volR"><label>Tiếng gốc <input id="vol" type="range" min="0" max="100" style="vertical-align:middle"> <span id="volT"></span></label></div>
       <div class="row" id="gainR" hidden><label>Đoạn giọng đang chọn <input id="gain" type="range" min="0" max="300" style="vertical-align:middle"> <span id="gainT"></span></label></div>
+      <p class="note">Chạm chọn một đoạn giọng trên timeline để chỉnh to nhỏ.</p>
     </section>
   </div>
 </div>
