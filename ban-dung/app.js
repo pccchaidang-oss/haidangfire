@@ -4,7 +4,7 @@ const AAC='https://cdn.jsdelivr.net/npm/@mediabunny/aac-encoder@1.66.8/dist/bund
 const RATE=48000,$=id=>document.getElementById(id),video=$('video'),over=$('over');
 // Kiểu chữ của kênh, tính trên khung có cạnh ngắn 1080
 // Cỡ chữ tính theo số như CapCut, 1 cỡ = 5 điểm ảnh; tối đa WORDS chữ một hàng
-const SUB={f:n=>`600 ${n}px "Hanken Grotesk", Inter, sans-serif`,unit:5.2,size:11,r:14,gap:10,pad:22,maxW:940,bg:'rgba(30,30,30,.25)',x:.5,y:2056/2560},WORDS=6;
+const SUB={f:n=>`600 ${n}px "Hanken Grotesk", Inter, sans-serif`,unit:5.2,size:11,r:14,gap:10,pad:22,maxW:940,bg:'rgba(30,30,30,.25)',x:.5,y:2056/2560},EN=.7,enF=n=>`500 ${n}px Inter, sans-serif`,WORDS=8; // tiếng Anh = 70% cỡ tiếng Việt, luôn 1 hàng
 const TIT={x:45/1080,y:202/1920};
 const LINK='https://claude.ai/artifact/LAaUbk2obggSSRfzLc8sgv';
 const DICT='cổ khóa = ổ khóa\nmodun = module\nmô đun = module\nmô-đun = module\nkẹt mạng = cạc mạng\nhojiki = Hochiki\nhô chi ki = Hochiki\nlatitu = Latitude';
@@ -254,36 +254,48 @@ $('auto').onclick=()=>job(async()=>{
   const old=S.subs,fresh=[];mark();const back=()=>{S.subs=old;undo.pop()};
   try{await ask({type:'nghe',chunks},chunks.map(c=>c.buffer),d=>{fresh.push(...toLines(clean(d.text),gs[d.i]));S.subs=[...fresh];tidy();render();progress(`Đang nghe đoạn ${d.i+1}/${d.n}`,(d.i+1)/d.n)})}catch(e){if(!fresh.length)back();throw e}
   if(!fresh.length){back();return say('Có âm thanh nhưng không nghe ra lời nói.')}
-  if(ask4)return check(false);
+  if(ask4)return check(S.en,true);
   say(`Xong ${S.subs.length} câu. Xem lại tên thiết bị và số.`,true)});
 async function frames(){ // 4 hình rõ trong video để Claude hiểu đang nói về thiết bị nào
   const vw=video.videoWidth,vh=video.videoHeight,k=Math.min(1,900/Math.max(vw,vh)),w=Math.round(vw*k),h=Math.round(vh*k),c=new OffscreenCanvas(w*2,h*2),g=c.getContext('2d');
   for(let i=0;i<4;i++){await seekWait(dur*[.06,.35,.6,.88][i]);g.drawImage(video,i%2*w,(i>>1)*h,w,h)}
   await seekWait(T);return c.convertToBlob({type:'image/jpeg',quality:.85})}
-async function check(en){ // Claude sửa chỗ máy nghe sai theo nội dung video; en: dịch luôn tiếng Anh
+const bare=w=>w.normalize('NFC').toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+function retime(lines){ // khớp câu Claude ngắt lại với mốc giây của lời máy nghe; null nếu lệch quá nhiều
+  const o=S.subs.flatMap(s=>{const w=s.vi.split(/\s+/).filter(bare),d=(s.b-s.a)/w.length;return w.map((x,i)=>({w:bare(x),a:s.a+i*d,b:s.a+(i+1)*d}))}),n=lines.flatMap((l,k)=>l.vi.split(/\s+/).filter(bare).map(x=>({w:bare(x),k})));
+  const N=o.length,M=n.length;if(!N||!M||N*M>4e6)return null;const D=Array.from({length:N+1},()=>new Uint16Array(M+1));for(let i=N-1;i>=0;i--)for(let j=M-1;j>=0;j--)D[i][j]=o[i].w===n[j].w?D[i+1][j+1]+1:Math.max(D[i+1][j],D[i][j+1]);
+  if(D[0][0]<Math.max(N,M)*.5)return null;
+  let i=0,j=0;const fill=(i1,j1)=>{const c=j1-j,q=i1-i;for(let z=0;z<c;z++){const p=t=>{const e=i+q*t/c,f=Math.min(N-1,Math.floor(e));return q?(e>=N?o[N-1].b:o[f].a+(o[f].b-o[f].a)*(e-f)):i<N?o[i].a:o[N-1].b};n[j+z].a=p(z);n[j+z].b=Math.max(p(z),q&&z===c-1?o[i1-1].b:p(z+1))}};
+  while(i<N||j<M){let x=i,y=j;while(x<N&&y<M&&o[x].w!==n[y].w)D[x+1][y]>=D[x][y+1]?x++:y++;if(x>=N||y>=M){x=N;y=M}fill(x,y);i=x;j=y;while(i<N&&j<M&&o[i].w===n[j].w){n[j].a=o[i].a;n[j].b=o[i].b;i++;j++}}
+  const out=lines.map((l,k)=>{const w=n.filter(x=>x.k===k);return{id:uid(),a:w[0].a,b:w.at(-1).b,vi:l.vi,en:l.en||'',...(l.ngo?{ngo:true}:{})}});
+  return out.every((s,k)=>s.b>s.a&&(!k||s.a>=out[k-1].a))?out:null}
+async function check(en,split){ // Claude sửa chỗ máy nghe sai theo nội dung video; en: dịch luôn tiếng Anh
   if(!S.subs.length)return say('Chưa có phụ đề.');en=en||S.en;progress(en?'Claude đang soát và dịch':'Claude đang soát lại chữ',.3);const c=new AbortController();$('cancel').onclick=()=>c.abort();
   const opt={signal:c.signal,cache:false,modelTier:'complex'};try{if((await ask4.limits()).images)opt.images=[await frames()]}catch(e){console.warn('không gửi được hình',e)}
   if(c.signal.aborted)throw Error('dừng');progress(en?'Claude đang soát và dịch':'Claude đang soát lại chữ',.6);
   const tit=S.titles.map(t=>[t.l1,t.l2,t.l3].filter(Boolean).join(' / ')).join('; '),hoc=learned().slice(-40).map(([a,b])=>`"${a}" → "${b}"`).join('\n');
-  const list=S.subs.map(s=>({id:s.id,vi:s.vi}));let r;
+  const list=split?S.subs.map(s=>s.vi):S.subs.map(s=>({id:s.id,vi:s.vi}));let r;
   try{r=await ask4.json(`Bạn soát phụ đề cho kênh kỹ thuật phòng cháy chữa cháy (PCCC) Việt Nam. Người nói là kỹ sư miền Nam, hay chen từ tiếng Anh và tên hãng. Phụ đề do máy nghe tạo ra: máy chỉ viết được âm tiếng Việt nên từ tiếng Anh, tên hãng, mã thiết bị thường bị viết sai thành chữ nghe na ná.
 Ví dụ: "lỗi tủ có kẹt mạng không xác định" → "lỗi tủ có cạc mạng không xác định"; "trên hojiki latitu ha thì" → "trên Hochiki Latitude ha thì"; "đi ai chín ba không một" → "DI-9301".
 
 Cách làm:
 1. Đọc liền cả bài trước, kết hợp ${opt.images?'hình ghép 4 khung trong video (đọc chữ trên màn hình, tên thiết bị), ':''}tiêu đề và tên file để hiểu video nói về gì.
-2. Sửa từng câu cho đúng điều người nói thật sự nói. Ưu tiên từ kỹ thuật hợp nghĩa có âm gần giống. Được chuyển một hai chữ giữa hai câu liền nhau nếu bị cắt giữa cụm từ, mỗi câu khoảng 6 chữ.
+2. Sửa từng câu cho đúng điều người nói thật sự nói. Ưu tiên từ kỹ thuật hợp nghĩa có âm gần giống. ${split?'Máy cắt câu theo hơi thở nên hay đứt ý: hãy ngắt lại cả bài theo Ý. Mỗi câu trọn một cụm nghĩa; ý ngắn thì 3–4 chữ, ý dài thì tới 8–9 chữ. Không cắt đôi từ ghép, tên thiết bị, số với đơn vị. Không để chữ nối (thì, là, và, của, mà) đứng lẻ cuối câu. Không bỏ sót lời nào.':'Được chuyển một hai chữ giữa hai câu liền nhau nếu bị cắt giữa cụm từ.'}
 3. Giữ giọng nói đời thường (ha, nha, nè, thì, á), không viết lại cho hay, không thêm ý, không thêm dấu chấm cuối câu.
 4. Không đủ căn cứ thì để nguyên và đặt "ngo": true. Không được bịa số, mã.
-${en?'5. Thêm "en": bản dịch tiếng Anh ngắn, một dòng, đúng nghĩa kỹ thuật. Dịch đủ mọi câu.':''}
+${en?'5. Thêm "en": bản dịch tiếng Anh ngắn, một dòng, tối đa 45 ký tự, đúng nghĩa kỹ thuật. Dịch đủ mọi câu.':''}
 
 Từ hay dùng: ${$('words').value}
 ${hoc?'Người nói từng sửa tay (trái là máy nghe, phải là đúng):\n'+hoc+'\n':''}Tiêu đề: ${tit||'chưa có'}. Tên file: ${file.name}.
 
-Chỉ trả về một mảng JSON đủ ${list.length} câu, đúng thứ tự, dạng {"id","vi"${en?',"en"':''},"ngo"}.
+${split?`Chỉ trả về một mảng JSON các câu đã ngắt lại, đúng thứ tự nói, dạng {"vi"${en?',"en"':''},"ngo"}.`:`Chỉ trả về một mảng JSON đủ ${list.length} câu, đúng thứ tự, dạng {"id","vi"${en?',"en"':''},"ngo"}.`}
 
 ${JSON.stringify(list)}`,opt)}
   catch(e){if(c.signal.aborted||e.code==='cancelled')throw Error('dừng');
     const why={not_granted:'chưa được cho phép dùng Claude, tải lại trang rồi bấm Cho phép',rate_limited:'đang hết lượt, lát nữa bấm Claude soát lại',invalid_json:'câu trả lời bị lỗi, bấm Claude soát lại'}[e.code]||e.message||e.code;return say(`Phụ đề đã có ${S.subs.length} câu nhưng Claude chưa soát được: ${why}.`)}
+  if(split){const ls=(Array.isArray(r)?r:[]).filter(o=>typeof o?.vi==='string'&&o.vi.split(/\s+/).some(bare)).map(o=>({vi:o.vi.normalize('NFC').trim(),en:typeof o.en==='string'?o.en.trim():'',ngo:o.ngo===true})),q=ls.length&&retime(ls);
+    if(!q)return say('Claude trả lời lệch nhiều so với lời máy nghe nên E giữ nguyên bản máy nghe. Bấm Claude soát lại.');
+    mark();S.subs=q;tidy();if(en)S.en=true;const g=q.filter(s=>s.ngo).length;return say(`Xong ${q.length} câu, Claude đã sửa chữ và ngắt theo ý.`+(g?` ${g} câu viền vàng là chưa chắc, A xem lại.`:''),true)}
   const m=new Map((Array.isArray(r)?r:[]).map(o=>[o?.id,o]));let n=0,g=0;mark();
   for(const s of S.subs){const o=m.get(s.id);if(!o)continue;const v=typeof o.vi==='string'?o.vi.normalize('NFC').trim():'';if(v){if(v!==s.vi)n++;s.vi=v}if(en&&typeof o.en==='string')s.en=o.en.trim();if(o.ngo===true){s.ngo=true;g++}else delete s.ngo}
   if(en)S.en=true;
@@ -328,7 +340,7 @@ async function chat(q){
     if(c.signal.aborted)throw{code:'cancelled'};
     const f2=v=>+v.toFixed(2),st={cau:S.subs.map((s,i)=>({stt:i+1,id:s.id,a:f2(s.a),b:f2(s.b),vi:s.vi,en:s.en||'',...(s.x!=null?{x:f2(s.x),y:f2(s.y)}:{})})),tieu_de:S.titles.map(t=>({id:t.id,a:f2(t.a),b:f2(t.b),l1:t.l1,l2:t.l2,l3:t.l3,size:t.size||1,sig:!!t.sig,x:f2(t.x??TIT.x),y:f2(t.y??TIT.y)})),giong:S.clips.map(k=>({id:k.id,start:f2(k.start),dai:f2(k.len),gain:k.gain})),chung:{size:S.size,bg:!!S.bg,en:!!S.en,x:f2(S.x),y:f2(S.y),vol:S.vol}};
     const r=await ask4.json(`Bạn là Claude, phụ dựng video cho anh Đăng, kênh TikTok kỹ thuật phòng cháy chữa cháy @haidangfire, ngay trong trang "Bàn dựng video". Xưng "em", gọi "anh". Anh hay nhắn bằng giọng nói nên chữ có thể sai chính tả, hãy hiểu theo ý.
-Làm đúng điều anh nhờ, không tự sửa thêm chỗ khác. Phụ đề giữ giọng nói đời thường, khoảng 6 chữ mỗi câu, không dấu chấm cuối. Không bịa số, mã, tên thiết bị. Không chắc ý anh thì hỏi lại trong "loi" và không đổi gì. Dịch tiếng Anh thì dịch đủ mọi câu, ngắn, đúng kỹ thuật, và đặt chung.en = true.
+Làm đúng điều anh nhờ, không tự sửa thêm chỗ khác. Phụ đề giữ giọng nói đời thường, mỗi câu trọn một ý (3–9 chữ), không dấu chấm cuối. Tiếng Anh một dòng, tối đa 45 ký tự. Không bịa số, mã, tên thiết bị. Không chắc ý anh thì hỏi lại trong "loi" và không đổi gì. Dịch tiếng Anh thì dịch đủ mọi câu, ngắn, đúng kỹ thuật, và đặt chung.en = true.
 ${opt.images?'Hình 1 là khung hình đang dừng, có chữ như khi xuất. Hình 2 (nếu có) ghép 4 khung trong video.':'Không có hình kèm theo.'}
 
 Việc làm được ở đây: sửa, thêm, xóa câu phụ đề và tiêu đề; đổi mốc giây, cỡ chữ, vị trí, nền mờ, hiện tiếng Anh; dời, xóa, chỉnh to nhỏ đoạn giọng; âm lượng tiếng gốc. Việc khác (cắt video, ảnh bìa, hiệu ứng, đọc giọng máy) thì nói rõ là khung này chưa làm được; ảnh bìa thì bảo anh bấm "Gửi hình cho ảnh bìa" rồi nhắn trong khung chat Claude bên ngoài.
@@ -467,11 +479,13 @@ function draw(g,W,H,t){
     g.restore();if(mw)bx.push({k:'titles',o,x,y,w:mw,h:yy-y})}
   const s=S.subs.find(s=>t>=s.a&&t<s.b);
   if(s){const n=(S.size||SUB.size)*SUB.unit*k,lh=n*1.2,X=(s.x??S.x)*W,base=(s.y??S.y)*H,pad=SUB.pad*k,mx=Math.min(SUB.maxW*k,W*.94)-2*pad;let L=W,R=0,t0=0,b0=0;
-    const rows=(tx,mw)=>{g.font=SUB.f(n);const o=[];let c=[];for(const w of tx.trim().split(/\s+/)){if(c.length&&(c.length>=mw||g.measureText([...c,w].join(' ')).width>mx)){o.push(c.join(' '));c=[]}c.push(w)}o.push(c.join(' '));return o};
-    const box=(ls,top)=>{g.font=SUB.f(n);const w=Math.max(...ls.map(l=>g.measureText(l).width))+2*pad,h=ls.length*lh+n*.45,cx=clamp(X,w/2,Math.max(w/2,W-w/2));
-      if(S.bg){g.fillStyle=SUB.bg;g.beginPath();g.roundRect(cx-w/2,top,w,h,SUB.r*k);g.fill()}g.save();shade();g.fillStyle='#fff';g.textAlign='center';ls.forEach((l,i)=>g.fillText(l,cx,top+n*.225+lh*(i+.5)+n*.36));g.restore();L=Math.min(L,cx-w/2);R=Math.max(R,cx+w/2);return top+h};
-    const vi=s.vi.trim()?rows(s.vi,WORDS):[],en=S.en&&s.en?.trim()?rows(s.en,99):[],hv=vi.length?vi.length*lh+n*.45:0,he=en.length?en.length*lh+n*.45+SUB.gap*k:0;
-    t0=clamp(base-hv,0,Math.max(0,H-hv-he));b0=t0;if(vi.length)b0=box(vi,t0);if(en.length)b0=box(en,b0+(vi.length?SUB.gap*k:0));
+    const wide=x=>g.measureText(x).width,rows=tx=>{g.font=SUB.f(n);const w=tx.trim().split(/\s+/);if(wide(w.join(' '))<=mx||w.length<2)return[w.join(' ')]; // dài thì chia các hàng cho đều
+      for(let q=2;;q++){const lim=wide(w.join(' '))/q;let out=[],c=[];for(const x of w){if(c.length&&out.length<q-1&&wide([...c,x].join(' '))>Math.min(mx,lim*1.12)){out.push(c.join(' '));c=[]}c.push(x)}out.push(c.join(' '));if(q>=w.length||out.every(l=>wide(l)<=mx))return out}};
+    const box=(ls,top,f,m)=>{g.font=f(m);const lh=m*1.2,w=Math.max(...ls.map(wide))+2*pad,h=ls.length*lh+m*.45,cx=clamp(X,w/2,Math.max(w/2,W-w/2));
+      if(S.bg){g.fillStyle=SUB.bg;g.beginPath();g.roundRect(cx-w/2,top,w,h,SUB.r*k);g.fill()}g.save();shade();g.fillStyle='#fff';g.textAlign='center';ls.forEach((l,i)=>g.fillText(l,cx,top+m*.225+lh*(i+.5)+m*.36));g.restore();L=Math.min(L,cx-w/2);R=Math.max(R,cx+w/2);return top+h};
+    const vi=s.vi.trim()?rows(s.vi):[],en=S.en&&s.en?.trim()?s.en.trim().replace(/\s+/g,' '):'';let ne=n*EN;if(en){g.font=enF(ne);const w=wide(en),room=W*.96-2*pad;if(w>room)ne*=room/w}
+    const gap=(S.bg?SUB.gap:0)*k,hv=vi.length?vi.length*lh+n*.45:0,he=en?ne*1.65+gap:0;
+    t0=clamp(base-hv,0,Math.max(0,H-hv-he));b0=t0;if(vi.length)b0=box(vi,t0,SUB.f,n);if(en)b0=box([en],b0+(vi.length?gap:0),enF,ne);
     if(R>L)bx.push({k:'subs',o:s,x:L,y:t0,w:R-L,h:b0-t0})}
   return bx}
 const outSize=(w,h)=>{const k=1080/Math.min(w,h);return[2*Math.round(w*k/2),2*Math.round(h*k/2)]};

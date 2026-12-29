@@ -1,5 +1,9 @@
 # haidangfire
 
+## lam-phu-de – Làm phụ đề ngay trong khung chat (cách chính)
+
+Gửi video cho Claude -> nói "làm phụ đề" -> nhận video có phụ đề Việt và Anh. Quy trình: `.claude/skills/phu-de/SKILL.md`.
+
 ## phu-de – Lồng tiếng và phụ đề
 
 App chạy trên trình duyệt, chỉ một file `phu-de/index.html`. Mở bằng Chrome hoặc Edge trên máy tính.
