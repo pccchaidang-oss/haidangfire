@@ -5,6 +5,7 @@ const RATE=48000,$=id=>document.getElementById(id),video=$('video');
 // Kiểu chữ của kênh, tính trên khung có cạnh ngắn 1080
 const SUB={font:40,h:72,r:14,gap:12,pad:22,maxW:940,bg:'rgba(30,30,30,.25)',x:.5,y:2056/2560};
 const TIT={x:45/1080,y:202/1920};
+const LINK='https://claude.ai/artifact/LAaUbk2obggSSRfzLc8sgv';
 const DICT='cổ khóa = ổ khóa\nmodun = module\nmô đun = module\nmô-đun = module';
 const MODEL=[['encoder_model_quantized.onnx',['enc0','enc1','enc2']],['decoder_model_merged_quantized.onnx',['dec0','dec1','dec2','dec3','dec4']],['ort.wasm',['ort']]];
 const MJSON=['config','generation_config','preprocessor_config','tokenizer','tokenizer_config'],MSIZE=258e6;
@@ -33,7 +34,7 @@ const docId=async k=>[...new Uint8Array(await crypto.subtle.digest('SHA-1',new T
 function push(){clearTimeout(pushT);if(doc)pushT=setTimeout(send,1500)}
 async function send(){
   if(!doc)return;if(pushing){again=true;return}pushing=true;
-  try{rev=uid();await doc.set({name:file.name,dur,w:video.videoWidth,h:video.videoHeight,by:'trang',rev,at:new Date().toISOString(),anh,S:JSON.parse(JSON.stringify(S))})}
+  try{rev=uid();await doc.set({name:file.name,dur,w:video.videoWidth,h:video.videoHeight,by:'trang',rev,at:new Date().toISOString(),anh,mic,S:JSON.parse(JSON.stringify(S))})}
   catch(e){console.warn('chưa lưu lên Claude',e)}
   pushing=false;if(again){again=false;push()}
 }
@@ -120,11 +121,11 @@ const seek=t=>{if(!rec&&!busy)video.currentTime=clamp(t,0,Math.max(0,dur-.02))};
 /* ---------- thu giọng ---------- */
 $('rec').onclick=()=>rec?stopRec():startRec();
 async function startRec(){
-  if(busy)return;say('');if(!navigator.mediaDevices?.getUserMedia)return say('Ở đây không dùng được micro. Mở trang này bằng Chrome trên máy tính.');
+  if(busy)return;say('');if(!navigator.mediaDevices?.getUserMedia)return noMic({name:'NoApi'});
   if(video.currentTime>=dur-.3)video.currentTime=0;video.pause();
   const me=rec={};lock();let st;await flush();
   try{st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:true,autoGainControl:true}})}
-  catch(e){endRec();return say(e.name==='NotFoundError'?'Máy chưa có micro. Cắm micro hoặc tai nghe rồi thu lại.':'Chưa dùng được micro. Nếu vừa bấm Cho phép, đợi trang tải lại rồi bấm Thu giọng lần nữa. Nếu đang mở trong app Claude, hãy mở bằng Chrome trên máy tính, hoặc thu bằng điện thoại rồi bấm Chèn file ghi âm.')}
+  catch(e){endRec();return noMic(e)}
   const close=()=>st.getTracks().forEach(t=>t.stop());
   for(let i=3;i;i--){$('count').hidden=false;$('count').textContent=i;await wait(700);if(me.stop){close();return endRec()}}
   $('count').hidden=true;$('live').hidden=false;
@@ -139,6 +140,16 @@ async function startRec(){
 video.onended=()=>{if(rec)stopRec()};
 function stopRec(){if(!rec)return;rec.stop=true;if(rec.mr?.state==='recording')rec.mr.stop()}
 function endRec(){rec=null;video.muted=false;$('count').hidden=$('live').hidden=true;$('rec1')?.remove();lock()}
+let mic=null;
+async function noMic(e){
+  let st='';try{st=await(await window.claude?.use?.('permissions'))?.state?.('microphone')||''}catch{}
+  mic={loi:e.name,quyen:String(st),may:navigator.userAgent};push(); // để Claude biết vướng ở đâu
+  if(e.name==='NotFoundError'||e.name==='NotReadableError')say(e.name==='NotFoundError'?'Máy chưa có micro. Cắm micro hoặc tai nghe rồi thu lại.':'Micro đang bị ứng dụng khác dùng. Tắt ứng dụng đó rồi thu lại.');
+  else say(st==='denied'?'Trang này đã bị từ chối quyền micro. Mở mục Permissions của trang để cho phép lại, hoặc dùng cách dưới đây.':'Chưa dùng được micro ở đây. Nếu vừa bấm Cho phép, đợi trang tải lại rồi bấm Thu giọng lần nữa. Nếu đang ở trong app Claude trên điện thoại: chép link, mở app Chrome, dán vào ô địa chỉ. Hoặc thu bằng máy ghi âm, giọng sẽ nằm ngay tại vạch trắng.');
+  const b=el('div','row');b.style.marginTop='10px';
+  const c=el('button','','Chép link');c.onclick=async()=>{try{await navigator.clipboard.writeText(LINK);c.textContent='Đã chép'}catch{const i=el('input');i.type='text';i.readOnly=true;i.value=LINK;c.replaceWith(i);i.select()}};
+  const l=el('label','btn','Thu bằng máy ghi âm'),f=el('input');f.type='file';f.accept='audio/*';f.setAttribute('capture','');f.hidden=true;f.onchange=()=>{const x=f.files[0];if(x){say('');insert(x)}};l.append(f);b.append(l,c);$('msg').append(b);
+}
 async function addClip(blob,start,skip,max=1e9){
   const t=await decode(blob),len=Math.min(t.buf.duration-skip,max,dur-start);if(!(len>.2))throw Error('ngắn');
   const id=uid();takes.set(id,t);try{await put('T|'+key+'|'+id,blob)}catch{say('Trình duyệt không lưu tạm được giọng thu. Nhớ xuất trước khi đóng trang.')}
